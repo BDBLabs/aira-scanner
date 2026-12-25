@@ -22,6 +22,11 @@ class Aira < Formula
     sha256 "e3e79874b07d776c40bd6033f8ddf76a7dad46a7b8aa1b2787a83083519a1803"
   end
 
+  resource "esprima" do
+    url "https://files.pythonhosted.org/packages/cc/a1/50fccd68a12bcfc27adfc9969c090286670a9109a0259f3f70943390b721/esprima-4.0.1.tar.gz"
+    sha256 "08db1a876d3c2910db9cfaeb83108193af5411fc3a3a66ebefacd390d21323ee"
+  end
+
   resource "pyyaml" do
     url "https://files.pythonhosted.org/packages/05/8e/961c0007c59b8dd7729d542c61a4d537767a59645b82a0b521206e1e25c2/pyyaml-6.0.3.tar.gz"
     sha256 "d76623373421df22fb4cf8817020cbb7ef15c725b9d5e45f17e189bfc384190f"
@@ -29,7 +34,7 @@ class Aira < Formula
 
   def install
     venv = virtualenv_create(libexec, "python3.13")
-    venv.pip_install [resource("setuptools"), resource("wheel"), resource("pyyaml")]
+    venv.pip_install [resource("setuptools"), resource("wheel"), resource("esprima"), resource("pyyaml")]
 
     system libexec/"bin/python", "-m", "pip", "install",
            "--no-deps",
