@@ -245,11 +245,32 @@ class PythonChecker:
                 val = ret.value
                 if val is None or (isinstance(val, ast.Constant) and val.value is None):
                     none_returns.append(ret.lineno)
-            if len(none_returns) >= 2:
+            if len(none_returns) >= 2 and not self._is_declared_procedure(node):
                 self._add("C06", "AMBIGUOUS RETURN CONTRACTS", "MEDIUM",
                           node.lineno,
                           f"Function '{node.name}' returns None in {len(none_returns)} locations — "
                           f"caller may not distinguish failure vs absence vs disabled (lines: {none_returns})")
+
+    @staticmethod
+    def _returns_value(ret) -> bool:
+        val = ret.value
+        return not (val is None or (isinstance(val, ast.Constant) and val.value is None))
+
+    def _is_declared_procedure(self, node) -> bool:
+        """True when a function is annotated ``-> None`` and never returns a value.
+
+        Such a function has no return contract for a caller to misread, so bare
+        returns are early exits, not an ambiguous result. If it is annotated
+        ``-> None`` but returns a value anyway, the annotation is wrong and the
+        function is still checked.
+        """
+        returns = node.returns
+        annotated_none = (
+            isinstance(returns, ast.Constant) and returns.value in (None, "None")
+        ) or (isinstance(returns, ast.Name) and returns.id == "None")
+        if not annotated_none:
+            return False
+        return not any(self._returns_value(ret) for ret in self._iter_returns_in_scope(node))
 
     # ── CHECK 8: Unsupervised Background Tasks ────────────────────
     def _ancestor(self, node, node_types):
@@ -416,6 +437,36 @@ class PythonChecker:
             )
 
     # ── CHECK 13: Confidence Misrepresentation ────────────────────
+    # Verbs that name an estimate or judgement wherever they appear in a name.
+    C13_RESULT_VERBS = ("predict", "assess", "evaluate", "score", "classify",
+                        "recommend", "decide", "infer")
+    # Verbs that are just as often used for lookups and plumbing. They count only
+    # as a whole word, and not when the name says the thing produced is an
+    # identifier, a location or a setting rather than an estimate.
+    C13_WEAK_VERBS = frozenset({"generate", "resolve"})
+    C13_NON_ESTIMATE_NOUNS = frozenset({
+        "path", "paths", "dir", "dirs", "directory", "file", "files", "filename",
+        "url", "urls", "uri", "env", "environment", "config", "configuration",
+        "settings", "setting", "id", "ids", "uuid", "key", "keys", "token",
+        "secret", "password", "cert", "certs", "certificate", "certificates",
+        "provider", "backend", "mode", "name", "version", "hash", "cache",
+        "db", "database", "queue", "host", "port", "tenant", "subject",
+    })
+
+    @staticmethod
+    def _name_tokens(name: str):
+        spaced = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", name)
+        return [token for token in spaced.lower().split("_") if token]
+
+    def _names_a_result_producer(self, name: str) -> bool:
+        lowered = name.lower()
+        if any(verb in lowered for verb in self.C13_RESULT_VERBS):
+            return True
+        tokens = self._name_tokens(name)
+        if not self.C13_WEAK_VERBS.intersection(tokens):
+            return False
+        return not self.C13_NON_ESTIMATE_NOUNS.intersection(tokens)
+
     def _check_confidence_misrepresentation(self):
         """Flag functions returning results without confidence/certainty metadata."""
         confidence_terms = {"confidence", "is_confident", "certainty", "is_verified",
@@ -423,11 +474,12 @@ class PythonChecker:
         for node in ast.walk(self.tree):
             if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
-            result_names = {"predict", "assess", "evaluate", "score", "classify",
-                            "recommend", "decide", "infer", "generate", "resolve"}
-            if not any(kw in node.name.lower() for kw in result_names):
+            if not self._names_a_result_producer(node.name):
                 continue
             returns = list(self._iter_returns_in_scope(node))
+            if not any(self._returns_value(ret) for ret in returns):
+                # Nothing is returned, so nothing is claimed as a result.
+                continue
             has_confidence = False
             for ret in returns:
                 src = ast.unparse(ret)
