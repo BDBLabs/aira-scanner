@@ -42,6 +42,7 @@ If `AI-Drafted: yes`:
 5. Any material push after the review invalidates the prior cross-model review. The updated head must be reviewed again and the SHA updated.
 6. The reviewing model should leave a GitHub review/comment when its tool access permits, identifying itself with `AI-Review-Model: <exact model>` and `Reviewed-Commit-SHA: <sha>`.
 7. An AI-drafted PR must not be represented as ready for merge until the cross-model review is complete.
+8. **Merge by the authoring AI (owner directive, 2026-12-28):** the authoring AI may merge its own PR when the different-model reviewer has approved the current head commit (`Review-Commit-SHA`) with no blocking findings. A reviewer that requests changes, reports a blocking finding, or reviewed an older commit does not satisfy this rule; fix, push, and get the new head reviewed again first.
 
 Required PR fields:
 

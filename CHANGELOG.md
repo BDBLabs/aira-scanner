@@ -4,6 +4,25 @@ All notable changes to AIRA Scanner will be documented here.
 
 ## [Unreleased]
 
+Changes on `main` since the v1.3.0 tag. The package version is still 1.3.0.
+
+### Scanner and CLI
+
+- Added the non-scoring error-signal inventory (`aira inventory-errors`, `aira-error-inventory-v1`) and deterministic error-flow graph (`aira error-graph`, `aira-error-graph-v1`); `aira scan --include-signal-inventory` and `--include-error-graph` attach them to scan metadata without changing C01-C15 results
+- Added `aira compare` and `aira study run` / `aira study compare` for static-vs-model studies
+- Scan summaries now separate discovered, analyzed, partial, failed, and omitted artifacts and report `scan_completeness`; unevaluated coverage stays `UNKNOWN`
+- Gemini (default model `gemini-2.5-flash`) is back in auto routing, after Groq and before OpenRouter, in both the CLI and the web app
+
+### Web app
+
+- `aira.html` now sends scans to `/api/scan` and research submissions to `/api/research` instead of calling providers or Airtable from the browser, shows an explicit unconfigured state, and discloses the 8,000-character input limit (see `docs/ui-remediation/`)
+
+### Repository
+
+- Added the AI attribution and cross-model review policy (`AI_ATTRIBUTION.md`) and its pull request check; the authoring AI may merge its own pull request after a different-model reviewer approves the current head with no blocking findings
+- Added portable CI scaffolding (Dagger, Woodpecker) and a gitleaks configuration
+- Set the LICENSE copyright holder to BDB Labs
+
 ## [v1.3.0] - 2026-07-04
 
 Parity release: the CLI, the web API, and the published Homebrew build now run the same deterministic rules and the same provider/model selection. v1.2.1 installs had drifted from the deployed web scanner while both still reported version 1.2.1.

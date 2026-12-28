@@ -13,7 +13,8 @@ AIRA identifies systems that:
 - Preserve appearance of function while weakening guarantees
 
 **Key Facts:**
-- Command-line linter + rule engine
+- Command-line linter + rule engine (package `aira-scanner` 1.3.0, entry point `aira`)
+- Also deployed as a web scanner (`index.html` + `api/` serverless functions) at https://aira.bageltech.net
 - Detects 15 fail-soft pattern categories (C01–C15)
 - Works on Python, JavaScript, and TypeScript codebases
 - Published via Homebrew (`brew install BDBLabs/aira-scanner/aira`); source installs via `pip install ./CLI`
@@ -29,12 +30,21 @@ aira-scanner/
 │   │   │   ├── python_checker.py     # Python AST-backed static checks
 │   │   │   ├── js_checker.py         # JavaScript/TypeScript checks
 │   │   │   └── test_coverage_checker.py  # Test coverage asymmetry (C14)
+│   │   ├── parsers/                  # Error-signal parsers (Python AST, Tree-sitter JS/TS)
+│   │   ├── research/                 # Research submission backends (supabase, jsonl_backend, airtable)
+│   │   ├── schemas/                  # JSON schemas: error-signal-v1, error-graph-v1
 │   │   ├── scanner.py                # Core scanning engine (AIRAScanner)
 │   │   ├── cli.py                    # CLI entry point + arg parsing
 │   │   ├── __main__.py               # Entry point → cli.py:main()
-│   │   ├── research.py               # Research submission (Supabase/Airtable/JSONL)
 │   │   ├── llm.py                    # LLM provider routing
 │   │   ├── collector.py              # Public repo collection
+│   │   ├── comparison.py             # `aira compare` static-vs-model matching
+│   │   ├── study.py                  # `aira study run/compare`
+│   │   ├── signals.py                # Non-scoring error-signal inventory
+│   │   ├── error_graph.py            # Non-scoring error-flow graph
+│   │   ├── symbol_index.py, side_effects.py, parser_health.py  # Inventory/graph support
+│   │   ├── finding_metadata.py       # Finding fingerprints and context
+│   │   ├── status_mapping.py         # Check status mapping
 │   │   ├── deterministic_scan.py     # Server-side inline scan helpers
 │   │   └── __init__.py               # Package init (version)
 │   └── tests/                        # Test suite
@@ -45,13 +55,18 @@ aira-scanner/
 │       ├── test_llm_routing.py       # LLM provider routing tests
 │       ├── test_deterministic_scan.py   # Deterministic scan tests
 │       ├── test_collector.py         # Collection tests
+│       ├── ...                       # comparison, study, error graph, signal inventory, integrity tests
 │       └── fixture_violations.py     # Test fixtures
+│   ├── vscode-extension/             # VS Code extension source
+│   └── pyproject.toml                # Package metadata and dependencies
 ├── api/                              # Web API (Vercel serverless)
 ├── docs/                             # Documentation (web-facing)
 ├── Formula/                          # Homebrew formula
-├── lib/                              # Shared libraries
+├── lib/                              # Shared JS: provider routing (llm.js), research storage
 ├── scripts/                          # Build + CI scripts
-├── pyproject.toml                    # Project configuration
+├── tests/                            # Node tests for lib/llm.js and aira.html
+├── index.html                        # Current web scanner page
+├── pyproject.toml                    # Dependencies for the api/static-scan.py function only
 ├── ROADMAP.md                        # Feature roadmap
 ├── CONTRIBUTING.md                   # Contribution guidelines
 ├── AIRTABLE_SCHEMA.md                # Legacy Airtable findings database
@@ -193,6 +208,9 @@ python3 -m aira health --check-research
 
 ### Running Tests
 ```bash
+# Web routing and page contract tests (repo root)
+npm test
+
 cd CLI/
 
 # All tests
@@ -227,8 +245,11 @@ def _check_my_pattern(self):
 | `CLI/aira/checkers/python_checker.py` | Python static checks (C01–C15), `PythonChecker`, `Finding` |
 | `CLI/aira/checkers/js_checker.py` | JavaScript/TypeScript checks |
 | `CLI/aira/cli.py` | CLI argument parsing, output formatting, exit codes |
-| `CLI/aira/research.py` | Research backend submission (Supabase, Airtable, JSONL) |
-| `CLI/aira/llm.py` | LLM provider routing (OpenAI-compatible, Ollama, NVIDIA NIM, Groq, OpenRouter) |
+| `CLI/aira/research/` | Research backend submission (Supabase, Airtable, JSONL) |
+| `CLI/aira/llm.py` | LLM provider routing (OpenAI-compatible, Ollama, NVIDIA NIM, Groq, Gemini, OpenRouter) |
+| `CLI/aira/signals.py`, `CLI/aira/error_graph.py` | `aira inventory-errors` and `aira error-graph` (non-scoring) |
+| `CLI/aira/comparison.py`, `CLI/aira/study.py` | `aira compare` and `aira study` |
+| `lib/llm.js` | Web provider routing (Ollama, NVIDIA NIM, Groq, Gemini, OpenRouter) |
 | `CLI/aira/deterministic_scan.py` | Server-side inline `scan_inline_sources()` |
 | `CLI/aira/collector.py` | Public repo collection against manifests |
 | `CLI/aira/checkers/test_coverage_checker.py` | C14 test coverage analysis |
@@ -245,11 +266,12 @@ def _check_my_pattern(self):
 | `AIRTABLE_BASE_ID` | Airtable base ID (legacy) |
 | `AIRTABLE_TOKEN` | Airtable token (legacy) |
 | `AIRA_RESEARCH_JSONL` | JSONL research sink path |
-| `AIRA_RESEARCH_BACKEND` | Force backend: `supabase`, `jsonl`, `airtable` |
-| Aira LLM providers | `AIRA_OPENAI_BASE_URL`, `AIRA_OLLAMA_MODEL`, `AIRA_GROQ_API_KEY`, etc. |
+| `AIRA_RESEARCH_BACKEND` (or `RESEARCH_BACKEND`) | Force backend: `supabase`, `jsonl`, `airtable`, `none` |
+| `AIRA_ALLOW_PUBLIC_RESEARCH_SUBMISSIONS` | Web only; leave `false` unless public web writes are intended |
+| Aira LLM providers | `AIRA_OPENAI_BASE_URL`, `AIRA_OLLAMA_MODEL`, `AIRA_GROQ_API_KEY`, `AIRA_GEMINI_API_KEY`, etc. (each also accepted without the `AIRA_` prefix) |
 
 ### pyproject.toml
-Project metadata and dependencies are in `pyproject.toml` at repo root.
+Package metadata and dependencies are in `CLI/pyproject.toml`. The root `pyproject.toml` (`aira-web-functions`) only lists dependencies for the hosted `api/static-scan.py` function.
 
 ## Common Tasks
 
@@ -321,7 +343,7 @@ jobs:
 - **Check IDs**: C01–C15 for checks, SCANNER for scanner errors
 - **Severity levels**: HIGH (fix before merge), MEDIUM (tech debt), LOW (nice to have)
 - **C07 and C12**: Always UNKNOWN from automated checks — require human review
-- **Static checks**: Python uses `ast` module; JS/TS use structured checks
+- **Static checks**: Python uses the `ast` module; JS/TS C01-C15 checks use regex and heuristics (`js_checker.py`). The non-scoring error inventory and graph use pinned Tree-sitter grammars for JS/TS.
 - **Exit codes**: 0 = pass, 1 = findings threshold exceeded, 2 = input/usage error, 3 = operational failure
 
 ## Contributing
@@ -339,12 +361,12 @@ See `CONTRIBUTING.md` for detailed guidelines.
 
 - Check IDs and categories → `CLI/aira/scanner.py` (`CHECKS` dict)
 - Pattern details → Items 1–15 in this document
-- CLI usage → `python3 -m aira scan --help`
+- CLI usage → `python3 -m aira --help` (subcommands: scan, inventory-errors, error-graph, health, providers, collect, compare, study)
 - Web API → `api/` directory
 
 ---
 
-**Last Updated**: 2026-07-04
+**Last Updated**: 2026-12-28
 **Website**: https://aira.bageltech.net
 **Paper**: https://arxiv.org/abs/2604.17587
 **Active Researchers**: Bill P + team
@@ -352,5 +374,5 @@ See `CONTRIBUTING.md` for detailed guidelines.
 <!-- BEGIN OWNER AI ATTRIBUTION POLICY -->
 ## Mandatory AI attribution and cross-model review
 
-Read and obey [AI_ATTRIBUTION.md](AI_ATTRIBUTION.md) before creating commits, PRs, reviews, issues, releases, or other attributable GitHub artifacts. AI-authored commits must name the exact model/version. AI-drafted PRs require review of the final head SHA by a different model, and both models must be identified.
+Read and obey [AI_ATTRIBUTION.md](AI_ATTRIBUTION.md) before creating commits, PRs, reviews, issues, releases, or other attributable GitHub artifacts. AI-authored commits must name the exact model/version. AI-drafted PRs require review of the final head SHA by a different model, and both models must be identified. The authoring AI may merge its own PR once that different-model reviewer approves the current head with no blocking findings.
 <!-- END OWNER AI ATTRIBUTION POLICY -->
