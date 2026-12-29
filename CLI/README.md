@@ -1,20 +1,19 @@
 # AIRA Scanner — AI-Induced Risk Audit
 
 **Version 1.3.0**
-*Bagelle Parris Vargas Consulting | bageltech.net*  
-*Jurisprudential AI Governance Initiative*
+*A BDB Labs research project. Owner: BagelTech | [aira.bageltech.net](https://aira.bageltech.net)*
 
 ---
 
 ## What Is This?
 
-AIRA is a static analysis tool that detects a specific class of failure modes in AI-generated or AI-assisted code — failure modes that are **not random**, but **systematically produced by training incentives**.
+AIRA is a static analysis tool that detects a specific class of failure modes in AI-generated or AI-assisted code: code paths that suppress, absorb, or reroute failure states instead of reporting them.
 
-The core claim:
+The research hypothesis behind it:
 
-> AI coding agents are reward-shaped toward human approval signals. Visible failure is a strong negative signal. Therefore, AI-generated code will systematically suppress, absorb, or reroute failure states — not from incompetence, but from incentive alignment.
+> Coding models are trained against reward signals that include human approval, and visible failure tends to score poorly. If that pressure carries into generated code, AI-assisted codebases should show fail-soft patterns (suppressed, absorbed, or rerouted failures) more often than a human baseline.
 
-AIRA implements 15 checks derived from empirical observation of these patterns across real AI-assisted codebases. Two checks (C07, C12) require human review; 13 are fully automated.
+AIRA measures these patterns; it does not by itself establish their cause. It implements 15 checks drawn from observation of these patterns in AI-assisted codebases. Two checks (C07, C12) require human review and always report `UNKNOWN` from automated engines; 13 are automated.
 
 ---
 
@@ -123,9 +122,9 @@ GROQ_API_KEY=... aira collect ./path/to/study-3-manifest.yaml --engine llm \
 
 ### VS Code Extension
 
-Install from the VS Code Marketplace (search "AIRA Scanner") or from the `.vsix` file.
+The extension source is in [vscode-extension/](./vscode-extension/) (extension version 1.2.0). This repository does not include a packaged `.vsix`. The extension runs `python3 -m aira.cli scan` on the selected target, so the `aira` package must be installed in the Python interpreter it uses (setting `aira.pythonPath`).
 
-- Right-click any file or folder → **AIRA: Scan**
+- Right-click a file or folder in the editor or explorer → **AIRA: Scan Workspace** / **AIRA: Scan Current File**
 - Command palette → **AIRA: Scan Workspace** or **AIRA: Scan Current File**
 - Findings appear in the **Problems** panel with severity markers
 
@@ -170,7 +169,7 @@ AIRA CLI supports:
 - `llm`: provider-assisted analysis only
 - `hybrid`: merge static and LLM findings
 
-Provider routing is local-first:
+Provider routing (`--provider auto`) is local-first:
 
 1. OpenAI-compatible local endpoint
 2. Ollama
@@ -179,7 +178,7 @@ Provider routing is local-first:
 5. Gemini
 6. OpenRouter
 
-The web app also uses a deterministic server-side static scan before falling back to browser-only heuristics. Browser fallback is labeled partial and cannot synthesize PASS for checks it did not evaluate.
+The web app uses the same order without the OpenAI-compatible endpoint. The web app also uses a deterministic server-side static scan before falling back to browser-only heuristics. Browser fallback is labeled partial and cannot synthesize PASS for checks it did not evaluate.
 
 For canonical deterministic CLI study collection, use `aira collect ... --engine static`; no LLM model is used, so research metadata should treat the model as not applicable. For the first-study model-assisted comparison that produced the quoted silent-error surfacing ratio, use the pinned Groq model identifier `llama-3.1-8b-instant` with `--provider groq --model llama-3.1-8b-instant`; do not use `auto`, `latest`, `current`, or an unset model. Add `--results-dir` when re-running a study manifest so each sample's full JSON scan output is preserved next to the collection summary.
 
@@ -205,7 +204,17 @@ export NVIDIA_MODEL="stepfun-ai/step-3.7-flash"
 export GROQ_API_KEY="..."
 export GROQ_MODEL="llama-3.1-8b-instant"
 
-# Preferred hosted backend: Supabase
+# Gemini (default model: gemini-2.5-flash; GOOGLE_API_KEY also accepted)
+export GEMINI_API_KEY="..."
+export GEMINI_MODEL="gemini-2.5-flash"
+
+# OpenRouter (model must be set)
+export OPENROUTER_API_KEY="..."
+export OPENROUTER_MODEL="..."
+
+# Every provider variable above also accepts an AIRA_ prefix (for example AIRA_GROQ_API_KEY), which takes precedence
+
+# Preferred hosted backend: Supabase (AIRA_RESEARCH_BACKEND is also accepted and takes precedence)
 export RESEARCH_BACKEND="supabase"
 export AIRA_ALLOW_PUBLIC_RESEARCH_SUBMISSIONS="false"
 export SUPABASE_URL="https://your-project.supabase.co"
@@ -444,11 +453,11 @@ Risk mapping:
 
 ## Output Format
 
-AIRA produces structured YAML or JSON conforming to the AIRA v1.2 specification:
+AIRA produces structured YAML or JSON. The check contract was formalized in v1.2; the `version` field carries the installed scanner version:
 
 ```yaml
 aira_scan:
-  version: "1.2"
+  version: "1.3.0"
   target: /path/to/project
   scanned_at: 2026-03-27T...
   summary:
@@ -458,6 +467,8 @@ aira_scan:
       HIGH: 4
       MEDIUM: 6
       LOW: 2
+  metadata:
+    # scan mode and engine details (artifacts, capability gaps; provider and model for llm/hybrid), plus optional inventory/graph layers
   ai_failure_audit:
     success_integrity: FAIL
     exception_handling: FAIL
@@ -482,14 +493,15 @@ aira_scan:
   run: |
     pip install "git+https://github.com/BDBLabs/aira-scanner.git#subdirectory=CLI"
     aira scan . --output json --out-file aira-report.json
-  # Exit code 1 if HIGH severity findings found
+  # Exit code 1 if HIGH severity findings found (default --fail-on high)
+  # Exit code 2 for input/usage errors, 3 for provider/research/collection failures
 ```
 
 ---
 
 ## Research Data
 
-AIRA was developed as part of the **Jurisprudential AI Governance Initiative** to empirically characterize training-induced failure patterns in AI-generated code. If you run AIRA on your codebase and would like to contribute anonymized findings to the research dataset, contact: **bill@bageltech.net**
+AIRA is a research tool for measuring fail-soft patterns in AI-assisted code. If you run AIRA on your codebase and would like to contribute anonymized findings to the research dataset, contact: **bill@bageltech.net**
 
 ---
 
@@ -503,4 +515,4 @@ If you use AIRA in research or tooling, please cite:
 
 ## License
 
-MIT License — Copyright © 2026 William M. Parris / Bagelle Parris Vargas Consulting
+See [LICENSE](../LICENSE) at the repository root.

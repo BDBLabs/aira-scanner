@@ -33,6 +33,15 @@ When submitting a pull request, please include:
 - any expected impact on findings
 - any known false-positive or false-negative implications
 
+Before opening a pull request, run the tests:
+
+```bash
+npm test                                  # from the repository root
+(cd CLI && python3 -m pytest tests/ -v)
+```
+
+AI-drafted pull requests must follow [AI_ATTRIBUTION.md](./AI_ATTRIBUTION.md): fill in the AI Participation fields in the pull request template, and get the final head commit reviewed by a different model. The authoring AI may merge its own pull request once that reviewer approves the current head with no blocking findings. If the reviewer reports blocking findings, the steps in `AI_ATTRIBUTION.md` apply and a human merges.
+
 ## Detection rules
 
 If you add or change a detection rule, please include:

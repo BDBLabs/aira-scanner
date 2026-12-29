@@ -110,6 +110,7 @@ Provider support is deliberately flexible:
 - Ollama
 - NVIDIA NIM
 - Groq
+- Gemini
 - OpenRouter
 
 For canonical research studies, methodology must be locked before collection:
@@ -120,7 +121,7 @@ For canonical research studies, methodology must be locked before collection:
 - do not use `--provider auto`, floating model aliases such as `latest` or `current`, or an unset provider model for canonical records
 - capture the scanner version, ruleset version, scoring version, sample manifest, repository ref, resolved commit SHA, scan mode, provider, model, provider health output, and per-sample scan JSON alongside the results
 
-The web app has its own routed provider surface and health checks. The CLI has a local-first provider order and explicit health/probe commands.
+The web app has its own routed provider surface and health checks (auto order: Ollama, NVIDIA NIM, Groq, Gemini, OpenRouter). The CLI has a local-first provider order (an OpenAI-compatible endpoint first, then the same order) and explicit health/probe commands.
 
 ## 7. Fallback Semantics
 

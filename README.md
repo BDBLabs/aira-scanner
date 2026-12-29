@@ -22,7 +22,8 @@ These behaviors are not always treated as conventional defects. But in reliabili
 
 ## About
 
-AIRA is a research initiative developed by **BDB Labs**.
+AIRA is a research project developed by **BDB Labs**.
+Owner: **BagelTech**
 Project homepage: **https://aira.bageltech.net**
 
 The scanner exists to help identify a class of software risks that are often missed by traditional linting, style enforcement, and happy-path testing.
@@ -100,11 +101,52 @@ git clone https://github.com/BDBLabs/aira-scanner.git
 pip install ./aira-scanner/CLI
 ```
 
+Requires Python 3.9 or later. The package metadata lives in [CLI/pyproject.toml](./CLI/pyproject.toml); the root `pyproject.toml` only lists the dependencies of the hosted `/api/static-scan` function.
+
+## Commands
+
+The `aira` CLI (version 1.3.0, defined in [CLI/aira/cli.py](./CLI/aira/cli.py)) has these subcommands:
+
+| Command | What it does |
+|---------|--------------|
+| `aira scan <path>` | Run the C01-C15 checks. `--engine static` (default), `llm`, or `hybrid`; `--output terminal\|yaml\|json`; `--fail-on none\|low\|medium\|high` (default `high`) |
+| `aira inventory-errors <path>` | Emit the non-scoring error-signal inventory (`aira-error-inventory-v1`) |
+| `aira error-graph <path>` | Emit the non-scoring deterministic error-flow graph (`aira-error-graph-v1`) |
+| `aira compare <static.json> <model.json>` | Compare a static result with a model-assisted result |
+| `aira study run <manifest>` / `aira study compare <results.jsonl>` | Run a manifest-driven study and compare engines against a baseline |
+| `aira collect <manifest>` | Shallow-clone and scan curated public repositories from a manifest |
+| `aira health` | Show provider and research-backend configuration (`--check-research` probes the backend without writing) |
+| `aira providers` | List supported providers and their environment variables |
+
+Exit codes: `0` pass, `1` findings at or above `--fail-on`, `2` input or usage error, `3` provider, research, or collection failure.
+
 Observe error behavior without changing canonical C01-C15 results:
 
 ```bash
 aira inventory-errors ./your-project --output json --out-file error-signals.json
 aira error-graph ./your-project --output json --out-file error-graph.json
+```
+
+See [CLI/README.md](./CLI/README.md) for every flag and example.
+
+## Repository layout
+
+| Path | Contents |
+|------|----------|
+| `CLI/` | The `aira` Python package, its tests, and a VS Code extension source folder |
+| `index.html` | Current web scanner page |
+| `aira.html`, `index_v1.html` | Legacy web pages (`aira.html` now routes through the server-side endpoints) |
+| `api/` | Serverless endpoints: `scan`, `static-scan`, `health`, `research`, `research-health`, `supabase-health`, `airtable-health` |
+| `lib/` | Shared JavaScript for provider routing (`llm.js`) and research storage |
+| `Formula/aira.rb` | Homebrew formula |
+| `docs/` | Methodology, check reference, evolution notes, public data collection |
+| `SUPABASE_*.sql`, `AIRTABLE_SCHEMA.md` | Research storage contracts |
+
+## Running the tests
+
+```bash
+npm test                                                              # web routing and page contract tests (repo root)
+(cd CLI && pip install -e ".[dev]" && python3 -m pytest tests/ -v)   # scanner
 ```
 
 ## Documentation
@@ -125,13 +167,16 @@ For readers who need more than the landing-page overview:
 
 The scanner currently supports:
 
-* `Auto` mode: routes through configured providers in order (OpenAI-compatible → Ollama → NVIDIA NIM → Groq → Gemini → OpenRouter)
+* `Auto` mode: routes through configured providers in order
+  * web app ([lib/llm.js](./lib/llm.js)): Ollama → NVIDIA NIM → Groq → Gemini → OpenRouter
+  * CLI ([CLI/aira/llm.py](./CLI/aira/llm.py)): OpenAI-compatible endpoint first, then the same order
 * deterministic static scanning through `/api/static-scan`
 * Ollama model discovery in health surfaces, including available-model reporting and selected-model validation
 * optional cloud providers:
 
   * `NVIDIA_API_KEY` with optional `NVIDIA_MODEL` (default: `stepfun-ai/step-3.7-flash`)
   * `GROQ_API_KEY` with optional `GROQ_MODEL` (default: `llama-3.1-8b-instant`)
+  * `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) with optional `GEMINI_MODEL` (default: `gemini-2.5-flash`)
   * `OPENROUTER_API_KEY` with `OPENROUTER_MODEL`
 * browser heuristic fallback for local deterministic triage when both cloud routing and server-side static scanning are unavailable
 * research submission through a server-side research backend
@@ -342,6 +387,12 @@ Contributions are welcome, especially in these areas:
 
 ---
 
+## AI contributions
+
+AI agents working in this repository must follow [AI_ATTRIBUTION.md](./AI_ATTRIBUTION.md): exact model attribution on commits and pull requests, and review of the final pull request head by a different model before merge. The authoring AI may merge its own pull request once that reviewer approves the current head with no blocking findings. If the reviewer reports blocking findings, a human merges after the steps in that file.
+
+---
+
 ## Repository Hygiene Roadmap
 
 Short-term repo improvements include:
@@ -351,6 +402,12 @@ Short-term repo improvements include:
 * rule calibration notes
 * reproducible comparison fixtures
 * cross-repo analysis tooling
+
+---
+
+## License
+
+See [LICENSE](./LICENSE).
 
 ---
 
