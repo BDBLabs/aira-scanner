@@ -389,7 +389,7 @@ Contributions are welcome, especially in these areas:
 
 ## AI contributions
 
-AI agents working in this repository must follow [AI_ATTRIBUTION.md](./AI_ATTRIBUTION.md): exact model attribution on commits and pull requests, and review of the final pull request head by a different model before merge. The authoring AI may merge its own pull request once that reviewer approves the current head with no blocking findings.
+AI agents working in this repository must follow [AI_ATTRIBUTION.md](./AI_ATTRIBUTION.md): exact model attribution on commits and pull requests, and review of the final pull request head by a different model before merge. The authoring AI may merge its own pull request once that reviewer approves the current head with no blocking findings. If the reviewer reports blocking findings, a human merges after the steps in that file.
 
 ---
 

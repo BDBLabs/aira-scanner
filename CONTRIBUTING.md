@@ -40,7 +40,7 @@ npm test                                  # from the repository root
 (cd CLI && python3 -m pytest tests/ -v)
 ```
 
-AI-drafted pull requests must follow [AI_ATTRIBUTION.md](./AI_ATTRIBUTION.md): fill in the AI Participation fields in the pull request template, and get the final head commit reviewed by a different model. The authoring AI may merge its own pull request once that reviewer approves the current head with no blocking findings.
+AI-drafted pull requests must follow [AI_ATTRIBUTION.md](./AI_ATTRIBUTION.md): fill in the AI Participation fields in the pull request template, and get the final head commit reviewed by a different model. The authoring AI may merge its own pull request once that reviewer approves the current head with no blocking findings. If the reviewer reports blocking findings, the steps in `AI_ATTRIBUTION.md` apply and a human merges.
 
 ## Detection rules
 

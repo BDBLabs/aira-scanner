@@ -19,7 +19,7 @@ Changes on `main` since the v1.3.0 tag. The package version is still 1.3.0.
 
 ### Repository
 
-- Added the AI attribution and cross-model review policy (`AI_ATTRIBUTION.md`) and its pull request check; the authoring AI may merge its own pull request after a different-model reviewer approves the current head with no blocking findings
+- Added the AI attribution and cross-model review policy (`AI_ATTRIBUTION.md`) and its pull request check; the authoring AI may merge its own pull request after a different-model reviewer approves the current head with no blocking findings; a pull request whose reviewer reports blocking findings needs a third-model review of the fixes and a human merge
 - Added portable CI scaffolding (Dagger, Woodpecker) and a gitleaks configuration
 - Set the LICENSE copyright holder to BDB Labs
 
