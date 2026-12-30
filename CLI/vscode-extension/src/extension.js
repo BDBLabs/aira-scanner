@@ -4,7 +4,7 @@
  */
 
 const vscode = require('vscode');
-const { exec } = require('child_process');
+const childProcess = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -68,6 +68,18 @@ function activate(context) {
 }
 
 /**
+ * Build the scanner's argument list. Each value is passed to the process as
+ * one argument and is never interpreted by a shell.
+ */
+function buildScanArgs(targetPath, outFile, excludeDirs) {
+  const args = ['-m', 'aira.cli', 'scan', targetPath, '--output', 'json', '--out-file', outFile];
+  if (excludeDirs) {
+    args.push('--exclude', excludeDirs);
+  }
+  return args;
+}
+
+/**
  * Run AIRA scan
  */
 async function scanTarget(mode) {
@@ -95,19 +107,23 @@ async function scanTarget(mode) {
 
   // Write JSON output to temp file
   const tmpFile = path.join(os.tmpdir(), `aira_scan_${Date.now()}.json`);
-  const excludeArg = excludeDirs ? `--exclude "${excludeDirs}"` : '';
-  const cmd = `${pythonPath} -m aira.cli scan "${targetPath}" --output json --out-file "${tmpFile}" ${excludeArg}`;
+  const args = buildScanArgs(targetPath, tmpFile, excludeDirs);
+  // A file scan cannot use the file itself as the working directory.
+  const cwd = mode === 'file' ? path.dirname(targetPath) : targetPath;
 
   statusBarItem.text = '$(sync~spin) AIRA scanning…';
   outputChannel.appendLine(`\n[${new Date().toISOString()}] Scanning: ${targetPath}`);
-  outputChannel.appendLine(`Command: ${cmd}`);
+  outputChannel.appendLine(`Command: ${JSON.stringify([pythonPath, ...args])}`);
 
   vscode.window.withProgress({
     location: vscode.ProgressLocation.Notification,
     title: 'AIRA Scanning…',
     cancellable: false,
   }, () => new Promise((resolve) => {
-    exec(cmd, { cwd: targetPath }, (error, stdout, stderr) => {
+    // execFile with an argument list: no shell parses the path, the
+    // exclude list or the interpreter setting, so quotes, `;`, `$()` or
+    // backticks in them cannot run extra commands.
+    childProcess.execFile(pythonPath, args, { cwd, shell: false }, (error, stdout, stderr) => {
       if (stderr) outputChannel.appendLine(`STDERR: ${stderr}`);
       
       try {
@@ -201,4 +217,4 @@ function deactivate() {
   diagnosticCollection?.dispose();
 }
 
-module.exports = { activate, deactivate };
+module.exports = { activate, deactivate, buildScanArgs, scanTarget };
